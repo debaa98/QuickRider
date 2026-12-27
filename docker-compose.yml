@@ -1,0 +1,29 @@
+# docker compose up --build   ->   http://localhost:3000/docs
+services:
+  app:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgres://tomato:tomato@postgres:5432/tomato
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: local-compose-secret-not-for-production
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      EVAL_HOOKS: "true"
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: local-admin-password
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: tomato, POSTGRES_PASSWORD: tomato, POSTGRES_DB: tomato }
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tomato"], interval: 2s, retries: 15 }
+  redis:
+    image: redis:7-alpine
+    # Positions refresh every 5 seconds, so there is nothing here worth writing to disk.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, retries: 15 }
+volumes:
+  postgres:

@@ -1,0 +1,46 @@
+# Render Blueprint: New > Blueprint > pick this repository.
+#
+# The web service uses a paid plan on purpose. The free one has about 0.1 CPU, which did not
+# survive the load test (100 riders polling), and it sleeps after 15 idle minutes, which also
+# stops the dispatch worker. Change `plan` to `free` only to look around.
+services:
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: starter
+    region: singapore
+    healthCheckPath: /readyz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: tomato-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: tomato-redis, property: connectionString }
+      - key: JWT_SECRET
+        generateValue: true
+      # The evaluation signs its events with this value. Replace it before taking real payments.
+      - key: PAYMENT_WEBHOOK_SECRET
+        value: whsec_aiopen_r2_test
+      # Hands out tokens to anyone. Set to "false" when the evaluation is over.
+      - key: EVAL_HOOKS
+        value: "true"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      # Optional: support answers are written by Claude when this is set.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+  - type: keyvalue
+    name: tomato-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+databases:
+  - name: tomato-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    ipAllowList: []
